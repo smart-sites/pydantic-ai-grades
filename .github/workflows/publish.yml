@@ -1,0 +1,30 @@
+# Publishes pydantic-ai-grades to PyPI when a tag like v0.1.0 is pushed, through PyPI trusted publishing
+# (PyPI publisher: owner smart-sites, repository pydantic-ai-grades, workflow publish.yml, environment pypi).
+# No API token is stored anywhere.
+name: publish
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    env:
+      GRADES_API_KEY: fake
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.12'
+      - name: Check the tag matches the package version
+        run: |
+          version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' src/pydantic_ai_grades/__init__.py)
+          test "v$version" = "$GITHUB_REF_NAME" || { echo "Tag $GITHUB_REF_NAME does not match version $version"; exit 1; }
+      - run: uv venv && uv pip install -e . pytest
+      - run: uv run --no-sync pytest -q
+      - run: uv build
+      - uses: pypa/gh-action-pypi-publish@release/v1
